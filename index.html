@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSIRIS.IX | 歸序</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Sans+TC:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --gold: #D4AF37; --black: #000000; }
+        body { background-color: var(--black); color: white; font-family: 'Noto Sans TC', sans-serif; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+        h1, h2, h3, h4, .cinzel { font-family: 'Cinzel', serif; letter-spacing: 0.3em; text-transform: uppercase; }
+
+        /* SPA 控制 */
+        .view-section { display: none; min-height: 100vh; width: 100%; }
+        .view-section.active { display: block; }
+
+        /* 全螢幕覆蓋層 */
+        .fullscreen-overlay {
+            position: fixed; inset: 0; background: var(--black); z-index: 9999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; visibility: hidden; transition: 0.8s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+        .fullscreen-overlay.open { opacity: 1; visibility: visible; }
+        
+        .overlay-list { 
+            display: flex; flex-direction: column; align-items: center; gap: 20px; 
+            max-height: 80vh; overflow-y: auto; scrollbar-width: none;
+        }
+        .overlay-list::-webkit-scrollbar { display: none; }
+
+        .overlay-link { 
+            font-size: 11px; letter-spacing: 0.5em; color: rgba(255,255,255,0.4); 
+            padding: 1px 40px; transition: 0.5s; cursor: pointer; text-align: center;
+            text-transform: uppercase; position: relative;
+        }
+        .overlay-link::after {
+            content: ''; position: absolute; bottom: 0; left: 50%; width: 0; height: 1px;
+            background: var(--gold); transition: 0.4s; transform: translateX(-50%);
+        }
+        .overlay-link:hover { color: white; }
+        .overlay-link:hover::after { width: 40px; }
+
+        /* 導覽列 */
+        .nav-item { font-size: 9px; letter-spacing: 0.3em; cursor: pointer; transition: 0.3s; text-transform: uppercase; color: white; }
+        .nav-item:hover { color: var(--gold); }
+        .nav-brand-img { height: 20px; cursor: pointer; transition: 0.5s; }
+
+        /* 影片 */
+        .hero-video-container { position: relative; width: 100%; height: 100vh; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
+        .vimeo-wrapper iframe { width: 100vw; height: 56.25vw; min-height: 100vh; min-width: 177.77vh; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.8; pointer-events: none; }
+        .video-overlay { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.1) 100%); z-index: 5; }
+
+        /* 通用內頁 */
+        .breadcrumb-float { position: absolute; top: 120px; left: 40px; font-size: 9px; letter-spacing: 0.2em; z-index: 10; color: rgba(255,255,255,0.5); text-transform: uppercase; cursor: pointer; }
+        .breadcrumb-float span { color: var(--gold); }
+        .hero-section { height: 80vh; overflow: hidden; position: relative; }
+        .hero-section img { width: 100%; height: 100%; object-fit: cover; opacity: 1; filter: brightness(0.9); }
+
+        /* 內容樣式 */
+        .narrative-title { font-size: 10px; color: var(--gold); margin-bottom: 10px; }
+        .narrative-h2 { font-size: 42px; margin-bottom: 20px; letter-spacing: 0.2em; }
+        .narrative-p { font-size: 13px; line-height: 2.5; color: rgba(255,255,255,0.6); letter-spacing: 0.1em; font-weight: 300; }
+        .gray-line { width: 40px; height: 1px; background: #333; margin: 30px 0; }
+        
+        /* 滑動區域 */
+        .slider-box { padding: 80px 0; overflow: hidden; touch-action: pan-x; cursor: grab; position: relative; z-index: 20; }
+        .slider-track { display: flex; gap: 20px; padding: 0 50px; width: max-content; transition: transform 0.1s ease-out; }
+        .product-card { width: 280px; flex-shrink: 0; user-select: none; }
+        .product-card img { width: 100%; aspect-ratio: 4/5; object-fit: cover; transition: 1s cubic-bezier(0.19, 1, 0.22, 1); filter: grayscale(10%); }
+        .product-card:hover img { filter: grayscale(0%); transform: scale(1.02); }
+
+        /* 動畫 */
+        .reveal { opacity: 0; transform: translateY(30px); transition: 1.5s cubic-bezier(0.19, 1, 0.22, 1); }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+        #page-loader { position: fixed; inset: 0; background: black; z-index: 10000; display: flex; align-items: center; justify-content: center; transition: 0.6s; pointer-events: none; opacity: 0; }
+        #page-loader.visible { opacity: 1; pointer-events: auto; }
+
+        /* Philosophy 特殊 Banner */
+        .philosophy-banner { 
+            height: 100vh; 
+            background: url('https://i.postimg.cc/vTX4FdLT/pexels_mert_celik_1876960105_33678761.jpg') center/cover no-repeat; 
+            display: flex; 
+            align-items: flex-end; 
+            padding: 0 8% 10% 8%; 
+            position: relative; 
+        }
+        .philosophy-banner::before {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 40%);
+        }
+
+        footer { border-top: 1px solid rgba(255,255,255,0.05); background: #030303; }
+        .footer-link-item { font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(255,255,255,0.4); cursor: pointer; transition: 0.4s; }
+        .footer-link-item:hover { color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="page-loader"><div class="w-10 h-px bg-white animate-pulse"></div></div>
+
+
+    <!-- 選單：九柱神 -->
+    <div id="ennead-overlay" class="fullscreen-overlay">
+        <button onclick="toggleOverlay('ennead-overlay')" class="absolute top-12 right-12 text-[9px] tracking-[0.5em] opacity-30 hover:opacity-100 uppercase">Close [X]</button>
+        <div class="overlay-list">
+            <span class="text-[9px] tracking-[1em] opacity-20 mb-8 uppercase">The Ennead</span>
+           <a onclick="goTo('d-ra')" class="overlay-link">RA 拉</a>
+            <a onclick="goTo('d-shu')" class="overlay-link">SHU 舒</a>
+            <a onclick="goTo('d-tefnut')" class="overlay-link">TEFNUT 泰芙努特</a>
+            <a onclick="goTo('d-geb')" class="overlay-link">GEB 蓋布</a>
+            <a onclick="goTo('d-nut')" class="overlay-link">NUT 努特</a>
+            <a onclick="goTo('d-osiris')" class="overlay-link">OSIRIS 歐西里斯</a>
+            <a onclick="goTo('d-isis')" class="overlay-link">ISIS 伊西絲</a>
+            <a onclick="goTo('d-set')" class="overlay-link">SET 賽特</a>
+            <a onclick="goTo('d-nephthys')" class="overlay-link">NEPHTHYS 奈芙蒂斯</a>
+        </div>
+    </div>
+
+    <!-- 選單：歸序系列 -->
+    <div id="series-overlay" class="fullscreen-overlay">
+        <button onclick="toggleOverlay('series-overlay')" class="absolute top-12 right-12 text-[9px] tracking-[0.5em] opacity-30 hover:opacity-100 uppercase">Close [X]</button>
+        <div class="overlay-list">
+            <span class="text-[9px] tracking-[1em] opacity-20 mb-8 uppercase">Series</span>
+            <a onclick="goTo('p-prophecy')" class="overlay-link">Prophecy Stone / 預言殘片</a>
+            <a onclick="goTo('p-heryshaf')" class="overlay-link">HERYSHAF / 氣味標記</a>
+            <a onclick="goTo('p-sakhmet')" class="overlay-link">SAKHMET / 太陽火</a>
+            <a onclick="goTo('p-hathor')" class="overlay-link">HATHOR / 天籟</a>
+        </div>
+    </div>
+
+    <nav class="fixed w-full z-[8000] px-6 md:px-12 pt-10 pb-4 bg-gradient-to-b from-black to-transparent" id="mainNav">
+        <div class="max-w-[1920px] mx-auto grid grid-cols-3 items-center">
+            <div class="flex space-x-8 items-center justify-start">
+                <a onclick="toggleOverlay('ennead-overlay')" class="nav-item">Ennead</a>
+                <a onclick="toggleOverlay('series-overlay')" class="nav-item">Series</a>
+            </div>
+            <div class="flex justify-center" onclick="goTo('home')">
+                <img src="https://lh3.googleusercontent.com/d/1LIkbhPVGXBlXejFQS-QN26QqY3SUlKDT" alt="OSIRIS.IX" class="nav-brand-img">
+            </div>
+            <div class="flex space-x-8 items-center justify-end">
+                <a onclick="goTo('home')" class="nav-item">Index</a>
+                <a onclick="goTo('brand')" class="nav-item">Philosophy</a>
+            </div>
+        </div>
+    </nav>
+
+    <main id="main-content">
+        <!-- [1] 首頁 -->
+       <section id="view-home" class="view-section active">
+            <div class="hero-video-container"> 
+                <div class="vimeo-wrapper">
+                    <iframe src="https://player.vimeo.com/video/1177255486?autoplay=1&loop=1&background=1&muted=1&quality=1080p" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>
+                </div>
+                <div class="video-overlay"></div>
+                <div class="relative z-10 mb-12 text-center reveal active"> 
+                    <p class="text-[11px] font-light opacity-60 tracking-[0.45em]">在破碎之後，世界重新排列成它該有的樣子。</p>
+                </div>
+            </div>
+
+            <!-- 核心精神 -->
+            <div id="chapter-one" class="py-48 px-8 textured-black text-center">
+                <div class="max-w-3xl mx-auto reveal">
+                    <span class="text-[9px] tracking-[0.8em] text-[#D4AF37] mb-8 block uppercase font-bold">Chapter I : Balance</span>
+                    <img src="https://lh3.googleusercontent.com/d/1WAPKmPtnLTXv2pCf58blNX6MRPvVR9Cm" alt="品牌標誌" class="h-12 mx-auto mb-10 mix-blend-screen brightness-110">
+                    <h2 class="text-lg cinzel gold-text mb-12 font-bold tracking-[0.5em]">自渾沌中誕生</h2>
+                    <div class="w-px h-24 bg-gradient-to-b from-[#D4AF37] to-transparent mx-auto mb-12 opacity-60"></div>
+                    <p class="text-gray-400 text-sm leading-[2.8] tracking-[0.2em] font-light">
+                        古埃及的宇宙觀中，世界始於一場偉大的破碎。<br>
+                        每一塊靈魂的殘片，都在尋找回歸 Ma’at——
+                    </p>
+                </div>
+            </div>
+            <section class="py-24 bg-[#050505] overflow-hidden">
+                <div class="max-w-7xl mx-auto px-8">
+                    <div class="text-center mb-8 reveal">
+                        <h2 class="text-3xl cinzel gold-text mb-4 uppercase tracking-[0.4em]">Masterpieces</h2>
+                    </div>
+                </div>
+                <div class="slider-box" id="sliderBox">
+                    <div class="slider-track" id="sliderInner">
+                        <div class="product-card" onclick="goTo('p-prophecy')">
+                            <img src="https://i.postimg.cc/Bbfb9CJ0/DSC01845.png">
+                            <div class="py-6 text-center"><h4 class="text-[10px] mb-1">Prophecy Stone</h4><p class="text-[9px] opacity-30 cinzel">The Fragment</p></div>
+                        </div>
+                        <div class="product-card" onclick="goTo('p-heryshaf')">
+                            <img src="https://i.postimg.cc/L6v54rb7/jie-tu-2026-02-04-14-38-39.png">
+                            <div class="py-6 text-center"><h4 class="text-[10px] mb-1">HERYSHAF</h4><p class="text-[9px] opacity-30 cinzel">The Breath</p></div>
+                        </div>
+                        <div class="product-card" onclick="goTo('p-sakhmet')">
+                            <img src="https://i.postimg.cc/HLP8K5Jg/截圖_2026_02_03_凌晨1_49_28.png">
+                            <div class="py-6 text-center"><h4 class="text-[10px] mb-1">SAKHMET</h4><p class="text-[9px] opacity-30 cinzel">Solar Fire</p></div>
+                        </div>
+                        <div class="product-card" onclick="goTo('p-hathor')">
+                            <img src="https://i.postimg.cc/9fpPhRXV/IMG_2959.png">
+                            <div class="py-6 text-center"><h4 class="text-[10px] mb-1">HATHOR</h4><p class="text-[9px] opacity-30 cinzel">Heavenly Sound</p></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 歸序白底區塊 -->
+                <div class="bg-white text-black py-0">
+                    <div class="flex flex-col md:flex-row min-h-[80vh]">
+                        <div class="w-full md:w-1/2 flex items-center justify-center p-12 md:p-24 reveal text-center md:text-left">
+                            <div class="max-w-md">
+                                <span class="text-xs tracking-[0.4em] font-bold text-gray-400 mb-6 block uppercase cinzel">Philosophy</span>
+                                <h2 class="text-4xl cinzel mb-10 leading-snug text-black">歸序，<br>自混沌中誕生</h2>
+                                <p class="text-gray-600 leading-relaxed tracking-widest mb-10 text-sm">
+                                   我們不解釋秩序，只留下回歸的線索，讓人自行感知、重新拾起力量。
+                                </p>
+                            </div>
+                        </div>
+                        <div class="w-full md:w-1/2 bg-gray-100 reveal">
+                            <img src="https://i.postimg.cc/DyTpfsKn/jie-tu-2026-02-03-ling-chen1-54-47.png" class="w-full h-full object-cover" alt="神祕氛圍" loading="lazy">
+                        </div>                  
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <!-- [2] 品牌核心頁面 PHILOSOPHY (已修正 ID 與標籤) -->
+        <section id="view-brand" class="view-section">
+            <div class="relative">
+                <div class="breadcrumb-float" onclick="goTo('home')">INDEX / <span>PHILOSOPHY</span></div>
+                <section class="philosophy-banner">
+                    <div class="relative z-10 text-left reveal w-full max-w-4xl">
+                        <span class="text-[8px] tracking-[0.7em] text-[#D4AF37] mb-4 block uppercase font-bold">Behind The Osiris</span>
+                        <h1 class="text-3xl md:text-4xl font-bold cinzel gold-text tracking-[0.5em] mb-4">創作者理念</h1>
+                        <p class="text-[10px] tracking-[0.4em] text-white/40 uppercase">A Journey Back to Originality</p>
+                    </div>
+                </section>
+                
+                <section class="py-32 px-8 bg-black text-white">
+                    <div class="max-w-4xl mx-auto">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
+                            <div class="reveal">
+                                <img src="https://lh3.googleusercontent.com/d/1WAPKmPtnLTXv2pCf58blNX6MRPvVR9Cm" class="w-12 mb-8 mix-blend-screen brightness-150" alt="Icon">
+                                <h2 class="text-sm md:text-base mb-8 tracking-[0.5em] border-l-4 border-[#D4AF37] pl-6 gold-text font-medium leading-relaxed">
+                                    神話是歷史，<br>也是我眼中永恆的動人瞬間。
+                                </h2>
+                                <p class="text-gray-400 leading-[2.2] tracking-widest text-[12px] mb-4 font-light opacity-80">
+                                    「埃及神話從不是陳舊的考據，而是一場關於『美』的極致顯現。我在那些古老的象徵中看見了一種超越時間的張力——秩序與混沌的對峙、重生時的微光、以及幾何線條中流淌的神聖感。」
+                                </p>
+                            </div>
+                            <div class="reveal">
+                                <img src="https://lh3.googleusercontent.com/d/13RvA4IsOzhFy3Ec47TNOw6xfK3jenvPn" alt="Myth" class="w-full grayscale brightness-[0.7] shadow-2xl rounded-sm object-cover aspect-[4/5]">
+                            </div>
+                        </div>
+                        <div class="mt-32 text-center reveal">
+                            <div class="w-px h-24 bg-gradient-to-b from-[#D4AF37] to-transparent mx-auto mb-16 opacity-30"></div>
+                            <blockquote class="text-xs cinzel italic text-gray-500 tracking-[0.2em] max-w-2xl mx-auto leading-relaxed">
+                                "I only present the myths I truly love. Every symbol, every trace of scent, is my heartfelt re-creation of that ancient aesthetic."
+                            </blockquote>
+                            <p class="mt-8 text-[10px] tracking-[0.5em] uppercase text-[#D4AF37] opacity-80 font-bold">歸序，即是找回最初的自己</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <!-- [3] SAKHMET 子頁面 -->
+       <section id="view-p-sakhmet" class="view-section">
+            <div class="breadcrumb-float" onclick="goTo('home')">SHOP / <span>Sakhmet</span></div>
+            <section class="hero-section">
+                <img src="https://i.postimg.cc/63Cd3KS1/Firefly_Gemini_Flash_A_dark_amber_glass_bottle_nestled_inside_hollow_weathered_driftwood_Warm_inte.png" alt="Sakhmet Hero">
+            </section>
+            
+            <section class="py-32 px-8 md:px-24">
+                <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+                    <div class="reveal">
+                        <h4 class="narrative-title cinzel">歸序系列</h4>
+                        <h2 class="narrative-h2 cinzel gold-text font-light">Sakhmet</h2>
+                        <div class="gray-line"></div>
+                        <p class="narrative-p mb-6">擁有獅子首級的戰爭與療癒之神。她象徵著純粹的毀滅力量——為了清理生命中的腐朽，以便為重生騰出空間。</p>
+                        <div class="text-2xl cinzel gold-text mb-8">NT$ 2,690</div>
+                        <div class="text-[10px] tracking-[0.3em] text-gray-500 uppercase">Artisan Crafted in Taiwan</div>
+                    </div>
+                    <div class="reveal">
+                        <img src="https://i.postimg.cc/3xY1ytQ6/截圖_2026_02_05_17_03_02.png" alt="Sakhmet Detail" class="w-full shadow-2xl">
+                    </div>
+                </div>
+            </section>
+        
+            <!-- 修正：Sakhmet 白色底色區塊 -->
+            <section class="section-padding white-section">
+                <div class="max-w-4xl mx-auto text-center px-8">
+                    <div class="reveal">
+                        <h4 class="text-[8px] tracking-[0.5em] text-gray-400 mb-4 uppercase">Power of Transmutation</h4>
+                        <h2 class="text-4xl cinzel font-bold mb-10 tracking-widest text-black">唯有經過烈焰的洗禮，純粹的秩序才能顯影</h2>
+                        <p class="narrative-p">
+                            當你感到世界混亂失序，讓這股來自遠古太陽的熾熱香氣，燒盡所有多餘的焦慮。在灰燼之上，你將看見自己最完美的幾何。
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="reveal w-full">
+                <img src="https://i.postimg.cc/fR242n85/Gemini_Generated_Image_5j6qra5j6qra5j6q.png" alt="Craftsmanship Detail" class="w-full object-cover h-[60vh]">
+            </section>
+
+            <section class="section-padding px-8 md:px-24">
+                <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+                    <div class="reveal order-2 lg:order-1">
+                        <img src="https://i.postimg.cc/8zndXtMW/Gemini_Generated_Image_1zbl6z1zbl6z1zbl.png" alt="Craftsmanship" class="w-full shadow-2xl">
+                    </div>
+                    <div class="reveal order-1 lg:order-2">
+                        <h4 class="narrative-title cinzel">Mechanical Memory</h4>
+                        <h2 class="narrative-h2 cinzel gold-text font-light">適用對象</h2>
+                        <div class="gray-line"></div>
+                        <p class="narrative-p">
+                            感到被外界過度消耗、失去邊界感、或內在能量停滯的個體。這抹香氣會在你周圍建立一道「火的屏障」。它賦予你一種「即使在廢墟中也能重新構築秩序」的強大心理狀態。
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+
+        <!-- [4] HATHOR 子頁面 -->
+        <section id="view-p-hathor" class="view-section">
+            <div class="breadcrumb-float" onclick="goTo('home')">SHOP / <span>Hathor</span></div>
+            <section class="hero-section">
+                <img src="https://lh3.googleusercontent.com/d/1B9X-ZlTf0qGzH_P6E_l9nQ-f2_9X3U_m">
+            </section>
+            <section class="py-32 px-8 md:px-24">
+                <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+                    <div class="reveal">
+                        <h4 class="narrative-title cinzel">歸序系列</h4>
+                        <h2 class="narrative-h2 cinzel gold-text">Hathor</h2>
+                        <div class="gray-line"></div>
+                        <p class="narrative-p">哈索爾是愛、美與天籟之神。她的力量不來自對抗，而是來自和諧。這款氣息如同清晨的尼羅河畔，平靜而充滿生機。</p>
+                        <div class="text-2xl cinzel gold-text mt-8">NT$ 2,690</div>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <!-- 其他預留區塊 -->
+        <section id="view-p-prophecy" class="view-section"><div class="py-48 text-center"><h1>Prophecy Stone</h1></div></section>
+        <section id="view-p-heryshaf" class="view-section"><div class="py-48 text-center"><h1>Heryshaf</h1></div></section>
+    </main>
+
+    <footer class="py-24 px-8">
+        <div class="max-w-6xl mx-auto flex flex-col items-center">
+            <div class="w-full grid grid-cols-1 md:grid-cols-2 gap-12 text-center mb-16">
+                <div>
+                    <h4 class="gold-text mb-6 text-[11px] cinzel">The Ennead</h4>
+                    <div class="flex flex-col space-y-3">
+                        <a onclick="goTo('d-ra')" class="overlay-link">RA 拉</a>
+                        <a onclick="goTo('d-shu')" class="overlay-link">SHU 舒</a>
+                        <a onclick="goTo('d-tefnut')" class="overlay-link">TEFNUT 泰芙努特</a>
+                        <a onclick="goTo('d-geb')" class="overlay-link">GEB 蓋布</a>
+                        <a onclick="goTo('d-nut')" class="overlay-link">NUT 努特</a>
+                        <a onclick="goTo('d-osiris')" class="overlay-link">OSIRIS 歐西里斯</a>
+                        <a onclick="goTo('d-isis')" class="overlay-link">ISIS 伊西絲</a>
+                        <a onclick="goTo('d-set')" class="overlay-link">SET 賽特</a>
+                        <a onclick="goTo('d-nephthys')" class="overlay-link">NEPHTHYS 奈芙蒂斯</a>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="gold-text mb-6 text-[11px] cinzel">Collections</h4>
+                    <div class="flex flex-col space-y-3">
+                        <a onclick="goTo('p-prophecy')" class="footer-link-item">Prophecy Stone</a>
+                        <a onclick="goTo('p-heryshaf')" class="footer-link-item">HERYSHAF</a>
+                        <a onclick="goTo('p-sakhmet')" class="footer-link-item">SAKHMET</a>
+                        <a onclick="goTo('p-hathor')" class="footer-link-item">HATHOR</a>
+                    </div>
+                </div>
+            </div>
+            <img src="https://lh3.googleusercontent.com/d/1bNaxT4HiYe_kQ_vOE6H7hqTA1xDy9ZQL" class="w-32 mb-8 opacity-80 cursor-pointer" onclick="goTo('home')">
+            <div class="opacity-20 text-[9px] tracking-[0.5em] uppercase text-center">ORDER FROM CHAOS • SINCE 2026</div>
+        </div>
+    </footer>
+
+    <script>
+        function goTo(id) {
+            const loader = document.getElementById('page-loader');
+            // 關閉所有選單
+            document.querySelectorAll('.fullscreen-overlay').forEach(el => el.classList.remove('open'));
+            // 顯示過場
+            if (loader) loader.classList.add('visible');
+            
+            setTimeout(() => {
+                // 切換 active 頁面
+                document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+                const target = document.getElementById(`view-${id}`);
+                if (target) {
+                    target.classList.add('active');
+                    window.scrollTo(0, 0);
+                    // 如果回到首頁，重新啟動 Slider
+                    if (id === 'home') initLuxurySlider();
+                }
+                
+                setTimeout(() => { 
+                    if (loader) loader.classList.remove('visible'); 
+                    // 重新觸發捲動動畫
+                    document.querySelectorAll('.reveal').forEach(el => el.classList.remove('active'));
+                    reveal(); 
+                }, 400);
+            }, 600);
+        }
+
+        function toggleOverlay(id) { 
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('open'); 
+        }
+        
+        function reveal() {
+            document.querySelectorAll('.reveal').forEach(el => {
+                const rect = el.getBoundingClientRect();
+                if (rect.top < window.innerHeight - 50) el.classList.add('active');
+            });
+        }
+
+        let currentTransX = 0;
+        function initLuxurySlider() {
+            const track = document.getElementById('sliderInner');
+            const box = document.getElementById('sliderBox');
+            if (!track || !box) return;
+            track.style.transform = `translateX(${currentTransX}px)`;
+            let isDragging = false, startX, transX = currentTransX;
+            const onStart = (e) => { isDragging = true; startX = (e.pageX || e.touches[0].pageX) - currentTransX; track.style.transition = 'none'; };
+            const onMove = (e) => { if (!isDragging) return; transX = (e.pageX || e.touches[0].pageX) - startX; track.style.transform = `translateX(${transX}px)`; };
+            const onEnd = () => { 
+                if (!isDragging) return; 
+                isDragging = false; 
+                currentTransX = transX; 
+                track.style.transition = 'transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)'; 
+                const maxScroll = Math.min(0, -(track.offsetWidth - window.innerWidth + 100));
+                if (currentTransX > 0) currentTransX = 0;
+                if (currentTransX < maxScroll) currentTransX = maxScroll;
+                track.style.transform = `translateX(${currentTransX}px)`;
+            };
+            box.onmousedown = onStart; box.ontouchstart = onStart;
+            window.onmousemove = onMove; window.onmouseup = onEnd; window.ontouchend = onEnd;
+        }
+
+        window.addEventListener('scroll', reveal);
+        window.onload = () => { initLuxurySlider(); reveal(); };
+    </script>
+</body>
+</html>
